@@ -1,89 +1,63 @@
 
-function escapeXml(text) {
-  return text.replace(/[&<>"']/g, (char) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&apos;"
-  })[char]);
-}
-
-function wrapText(text, fontSize, maxWidth) {
-  const maxChars = Math.floor(maxWidth / (fontSize * 0.58));
-  const words = text.split(/\s+/);
-  const lines = [];
-  let line = "";
-
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-
-    if (test.length > maxChars && line) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = test;
-    }
-  }
-
-  if (line) lines.push(line);
-  return lines;
-}
+import { Image } from "imagescript";
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/femme") {
-      const caption = (url.searchParams.get("text") || "") + "?";
+        try {
+        const caption = (url.searchParams.get("text") || "") + "?"
+            .slice(0, 300);
 
-      let fontSize = 48;
-      let lines = wrapText(caption, fontSize, 441);
+        const imageResponse = await env.ASSETS.fetch(
+            new Request(new URL("/femme.jpg", request.url))
+        );
 
-      while (lines.length > 4 && fontSize > 20) {
-        fontSize -= 2;
-        lines = wrapText(caption, fontSize, 441);
-      }
+        const fontResponse = await env.ASSETS.fetch(
+            new Request(new URL("/Arial-Bold.ttf", request.url))
+        );
 
-      if (lines.length > 4) {
-        lines = lines.slice(0, 4);
-        lines[3] = lines[3].slice(0, -3) + "...";
-      }
-
-      const lineHeight = fontSize * 1.2;
-      const startY = 787 - ((lines.length - 1) * lineHeight) / 2;
-
-      const textSvg = lines.map((line, i) =>
-        `<text x="240.5" y="${startY + i * lineHeight}"
-          text-anchor="middle"
-          font-family="Arial, sans-serif"
-          font-size="${fontSize}"
-          font-weight="bold"
-          fill="black">${escapeXml(line)}</text>`
-      ).join("");
-
-      const imageUrl = `${url.origin}/femme.jpg`;
-
-      const svg = `
-        <svg xmlns="http://www.w3.org/2000/svg"
-             xmlns:xlink="http://www.w3.org/1999/xlink"
-             width="481" height="867"
-             viewBox="0 0 481 867">
-          <image href="${imageUrl}"
-                 xlink:href="${imageUrl}"
-                 width="481" height="867"/>
-          <rect x="0" y="707" width="481" height="160"
-                fill="white"/>
-          ${textSvg}
-        </svg>
-      `;
-
-      return new Response(svg, {
-        headers: {
-          "Content-Type": "image/svg+xml",
-          "Cache-Control": "no-store"
+        if (!imageResponse.ok || !fontResponse.ok) {
+            return new Response("Image or font file not found", {
+            status: 404
+            });
         }
-      });
+
+        const image = await Image.decode(
+            await imageResponse.arrayBuffer()
+        );
+
+        const font = await fontResponse.arrayBuffer();
+
+        const strip = new Image(481, 160).fill(0xffffffff);
+        image.composite(strip, { x: 0, y: 707 });
+
+        const text = await Image.renderText(caption, {
+            font,
+            size: 48,
+            color: 0x000000ff,
+            width: 441,
+            height: 140,
+            horizontalAlign: "center",
+            verticalAlign: "middle",
+            wrapStyle: "word"
+        });
+
+        image.composite(text, { x: 20, y: 717 });
+
+        const jpg = await image.encodeJPEG({ quality: 90 });
+
+        return new Response(jpg, {
+            headers: {
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "no-store"
+            }
+        });
+
+        } catch (error) {
+        return new Response(error.message, { status: 500 });
+        }
     }
 
     return new Response("Sup");

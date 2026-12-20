@@ -4,17 +4,6 @@ import { Image } from "imagescript";
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.searchParams.has("t")) {
-      url.searchParams.set("t", Date.now().toString());
-
-      return new Response(null, {
-        status: 302,
-        headers: {
-          "Location": url.toString(),
-          "Cache-Control": "no-cache, no-store, must-revalidate",
-        },
-      });
-    }
 
     if (url.pathname === "/femme") {
         try {

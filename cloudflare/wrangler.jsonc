@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "femme",
+  "main": "src/femme.js",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "directory": "./images",
+    "binding": "ASSETS"
+  }
+}
